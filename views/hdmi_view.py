@@ -8,28 +8,39 @@ concise temperature, UV, AQHI, and sunset metrics.
 import tkinter as tk
 from typing import Callable
 
+from shared_ui_lib.core.palette import (
+    ACCENT,
+    BG,
+    ERROR,
+    FG,
+    HEX_DARK_PALETTE,
+    MUTED,
+    OK,
+    WARN,
+)
+
 from shared.model import WeatherState
 
-BG_COLOR = "#0F172A"
+BG_COLOR = HEX_DARK_PALETTE.resolve(BG)
 DIVIDER_COLOR = "#334155"
-TEXT_PRIMARY = "#F8FAFC"
-TEXT_MUTED = "#94A3B8"
+TEXT_PRIMARY = HEX_DARK_PALETTE.resolve(FG)
+TEXT_MUTED = HEX_DARK_PALETTE.resolve(MUTED)
 UMBRELLA_COLOR = "#E0F2FE"
-RAIN_ACCENT = "#38BDF8"
+RAIN_ACCENT = HEX_DARK_PALETTE.resolve(ACCENT)
 HAT_COLOR = "#FEF3C7"
-SUN_ACCENT = "#FBBF24"
+SUN_ACCENT = HEX_DARK_PALETTE.resolve(WARN)
 
 
 def _risk_color(level: str) -> str:
     lvl = str(level or "").upper()
     if lvl in ("EXT", "SER", "V.HI"):
-        return "#F87171"
+        return HEX_DARK_PALETTE.resolve(ERROR)
     if lvl == "HI":
         return "#FB923C"
     if lvl == "MOD":
-        return "#FBBF24"
+        return HEX_DARK_PALETTE.resolve(WARN)
     if lvl == "LOW":
-        return "#34D399"
+        return HEX_DARK_PALETTE.resolve(OK)
     return TEXT_PRIMARY
 
 

@@ -16,7 +16,7 @@ import tkinter as tk
 import config
 from controller import AppController
 from core.weather_api import fetch_weather_state
-from shared.displays import DISPLAY_PROFILES, get_display_profile, list_display_profiles
+from shared_ui_lib.drivers.profiles import DISPLAY_PROFILES, get_display_profile, list_display_profiles
 from views.epd_preview_view import EpdPreviewView
 from views.hdmi_view import HdmiView
 from views.pi_epd_view import PiEpdView

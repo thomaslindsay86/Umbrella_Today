@@ -4,45 +4,37 @@ from pathlib import Path
 import tkinter as tk
 from typing import Callable
 
-from shared.canvas import MonoCanvas
+from shared_ui_lib.drivers.base import MonoBuffer, MonoBufferDisplayAdapter
+from shared_ui_lib.drivers.tk_preview import canvas_to_pgm_bytes as _buf_to_pgm
+
 from shared.epd_view import render_epd, render_offline
 from shared.model import WeatherState
 
-_INK_BYTE = 0x18
-_PAPER_BYTE = 0xF5
+
+def _as_mono_buffer(target) -> MonoBuffer:
+    if isinstance(target, MonoBuffer):
+        return target
+    if hasattr(target, "mono_buffer"):
+        return target.mono_buffer
+    raise TypeError(f"Expected MonoBuffer or MonoBufferDisplayAdapter, got {type(target).__name__}")
 
 
-def _build_pgm_lut(ink: int = _INK_BYTE, paper: int = _PAPER_BYTE) -> list[bytes]:
-    table: list[bytes] = []
-    for byte_val in range(256):
-        pixels = bytearray(8)
-        for bit in range(8):
-            pixels[bit] = paper if (byte_val & (0x80 >> bit)) else ink
-        table.append(bytes(pixels))
-    return table
+def canvas_to_pgm_bytes(target, rotate_180: bool = False) -> bytes:
+    """Convert a MonoBufferDisplayAdapter or MonoBuffer into binary PGM (P5) bytes."""
+    buf = _as_mono_buffer(target)
+    return _buf_to_pgm(buf, rotation=180 if rotate_180 else 0)
 
 
-_PGM_LUT = _build_pgm_lut()
-
-
-def canvas_to_pgm_bytes(canvas: MonoCanvas, rotate_180: bool = False) -> bytes:
-    """Convert MonoCanvas 1-bit buffer into binary PGM (P5) bytes."""
-    buf = canvas.rotated_buffer(180) if rotate_180 else canvas.buffer
-    header = f"P5\n{canvas.width} {canvas.height}\n255\n".encode("ascii")
-    body = b"".join(_PGM_LUT[b] for b in buf)
-    return header + body
-
-
-def save_pgm(canvas: MonoCanvas, path: str | Path, rotate_180: bool = False) -> Path:
+def save_pgm(target, path: str | Path, rotate_180: bool = False) -> Path:
     """Write the native-resolution framebuffer to disk as a binary PGM file."""
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(canvas_to_pgm_bytes(canvas, rotate_180=rotate_180))
+    out_path.write_bytes(canvas_to_pgm_bytes(target, rotate_180=rotate_180))
     return out_path
 
 
 class EpdPreviewView:
-    """Tkinter View displaying the exact MonoCanvas buffer for any display profile."""
+    """Tkinter View displaying the exact MonoBufferDisplayAdapter buffer for any profile."""
 
     def __init__(
         self,
@@ -59,7 +51,8 @@ class EpdPreviewView:
         self.profile = profile
         self.rotate_180 = bool(rotate_180)
         self.save_path = save_path
-        self.canvas = MonoCanvas(profile["width"], profile["height"])
+        self.display = MonoBufferDisplayAdapter(profile["width"], profile["height"])
+        self.canvas = self.display
 
         # Auto-zoom small panels (e.g. 2.9") so they are easy to inspect on Windows.
         if zoom and zoom >= 1:
@@ -95,10 +88,10 @@ class EpdPreviewView:
 
     def _refresh_window(self) -> None:
         if self.save_path:
-            save_pgm(self.canvas, self.save_path, rotate_180=self.rotate_180)
+            save_pgm(self.display, self.save_path, rotate_180=self.rotate_180)
         if self.root is None:
             return
-        photo = tk.PhotoImage(data=canvas_to_pgm_bytes(self.canvas, rotate_180=self.rotate_180))
+        photo = tk.PhotoImage(data=canvas_to_pgm_bytes(self.display, rotate_180=self.rotate_180))
         if self.zoom > 1:
             photo = photo.zoom(self.zoom, self.zoom)
         self._photo = photo
@@ -106,13 +99,13 @@ class EpdPreviewView:
 
     def _on_save(self) -> None:
         dest = self.save_path or f"preview_{self.profile['width']}x{self.profile['height']}.pgm"
-        saved = save_pgm(self.canvas, dest, rotate_180=self.rotate_180)
+        saved = save_pgm(self.display, dest, rotate_180=self.rotate_180)
         if self.root is not None:
             self._status.set(f"Saved {saved}  |  R = Refresh | S = Save PGM | Q = Quit")
 
     def render(self, state: WeatherState) -> None:
-        """Render WeatherState onto MonoCanvas and update preview / saved PGM."""
-        render_epd(self.canvas, state)
+        """Render WeatherState onto MonoBufferDisplayAdapter and update preview / PGM."""
+        render_epd(self.display, state)
         self._refresh_window()
         if self.root is not None:
             note = " (STALE)" if state.is_stale else ""
@@ -120,7 +113,7 @@ class EpdPreviewView:
 
     def render_offline(self, message: str = "OFFLINE") -> None:
         """Render minimal centered offline message."""
-        render_offline(self.canvas, message)
+        render_offline(self.display, message)
         self._refresh_window()
         if self.root is not None:
             self._status.set(f"{message}  |  R = Retry | Q = Quit")

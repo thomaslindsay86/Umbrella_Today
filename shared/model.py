@@ -4,6 +4,8 @@ Runs unmodified on both CPython 3.10+ and MicroPython (RP2350):
 uses only built-in types with no typing/dataclasses/datetime imports.
 """
 
+from shared_ui_lib.core.formatting import extract_hhmm as _extract_hhmm
+
 DEFAULT_RULES = {
     "rainfall_district_mm": 2.0,
     "rainfall_hk_max_mm": 5.0,
@@ -39,20 +41,6 @@ def _normalize_name(name):
     if not name:
         return ""
     return str(name).lower().replace(" ", "").replace("-", "")
-
-
-def _extract_hhmm(iso_text):
-    """Extract 'HH:MM' from an ISO-8601 timestamp or plain time string."""
-    if not iso_text:
-        return "--:--"
-    text = str(iso_text)
-    if "T" in text:
-        time_part = text.split("T", 1)[1]
-        if len(time_part) >= 5:
-            return time_part[:5]
-    if len(text) >= 5 and ":" in text[:5]:
-        return text[:5]
-    return "--:--"
 
 
 def _hhmm_to_minutes(hhmm):

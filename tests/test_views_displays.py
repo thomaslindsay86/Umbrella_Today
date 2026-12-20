@@ -5,10 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from shared_ui_lib.drivers.base import MonoBufferDisplayAdapter
-from shared_ui_lib.drivers.bus import MockSpiBus
-from shared_ui_lib.drivers.epd_ssd16xx import SSD16xxAdapter
-from shared_ui_lib.drivers.profiles import DISPLAY_PROFILES, get_display_profile, list_display_profiles
+from shared_pi_core.boards.bus import MockSpiBus
+from shared_pi_core.displays.base import MonoBufferDisplayAdapter
+from shared_pi_core.displays.epd_ssd16xx import SSD16xxAdapter
+from shared_pi_core.displays.profiles import DISPLAY_PROFILES, get_display_profile, list_display_profiles
 
 from shared.epd_view import render_epd, render_offline
 from shared.model import build_demo_state
@@ -91,7 +91,7 @@ class TestMultiDisplayViews(unittest.TestCase):
 
 class TestMicroPythonPortability(unittest.TestCase):
     def test_shared_and_pico_avoid_cpython_only_features(self):
-        forbidden_imports = {"typing", "dataclasses", "pathlib", "datetime", "urllib"}
+        forbidden_imports = {"typing", "dataclasses", "pathlib", "datetime", "urllib", "shared_ui_lib"}
         for folder in (ROOT / "shared", ROOT / "pico"):
             for py_file in folder.glob("*.py"):
                 tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))

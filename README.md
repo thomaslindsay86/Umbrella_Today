@@ -10,22 +10,22 @@ The **lower third** concisely displays current temperature, low/high, UV index, 
 
 ---
 
-## Architecture: Simple MVC + `shared_ui_lib`
+## Architecture: Simple MVC + `shared_pi_core`
 
-Reusable display buffers, 5×7 bitmap fonts, display profiles, SSD16xx e-Paper drivers, SPI bus adapters, color palettes, formatting, and scheduling timers now live in the standalone [`shared_ui_lib`](../Shared_UI_Lib/API_REFERENCE.md) package.
+Reusable networking (`http`, `wifi`, `ntp`), clocks, display buffers, 5×7 bitmap fonts, display profiles, SSD16xx e-Paper drivers, SPI bus adapters, color palettes, formatting, scheduling timers, and the Pico refresh loop all live in [`shared_pi_core`](../shared_pi_core/API_REFERENCE.md).
 
-- **Model (`shared/model.py`)** — Holds `WeatherState`, parses HKO & HK EPD JSON, and evaluates whether `cue` is `"UMBRELLA"`, `"SUN_HAT"`, or `""` (blank). Uses `shared_ui_lib.core.formatting.extract_hhmm`.
-- **Views (`shared/epd_view.py`, `views/`)** — Draw a `WeatherState` onto any `shared_ui_lib` `DisplayAdapter` (e-Paper, preview, or future OLED), or render the colour HDMI `tkinter` view using `shared_ui_lib.core.palette.HEX_DARK_PALETTE`.
-- **Controller (`controller.py`, `pico/main.py`)** — Fetches weather data into a `WeatherState`, renders it, and schedules refreshes (`IntervalTimer` on Pico 2).
+- **Model (`shared/model.py`)** — Holds `WeatherState`, parses HKO & HK EPD JSON, and evaluates whether `cue` is `"UMBRELLA"`, `"SUN_HAT"`, or `""` (blank). Uses `shared_pi_core.runtime.formatting.extract_hhmm`.
+- **Views (`shared/epd_view.py`, `views/`)** — Draw a `WeatherState` onto any `shared_pi_core` `DisplayAdapter` (e-Paper, preview, or future OLED), or render the colour HDMI `tkinter` view using `shared_pi_core.ui.palette.HEX_DARK_PALETTE`.
+- **Controller (`controller.py`, `pico/main.py`)** — Fetches weather data via `shared_pi_core.net` into a `WeatherState`, renders it, and schedules refreshes (`AppRunner` + `IntervalTimer` on Pico 2).
 
 ```text
 Umbrella_Today/
 ├── main.py                # Thin CLI entry point (Windows & Pi 3 B+)
 ├── config.py              # Default display profile, stations, thresholds, Pi GPIO pins
 ├── controller.py          # MVC Controller (CPython)
-├── requirements.txt       # Points to shared-ui-lib @ v0.1.0
+├── requirements.txt       # Points to shared-pi-core @ v0.1.0
 ├── core/
-│   └── weather_api.py     # HKO (rhrread, fnd, flw, SRS) + EPD (aqhi) -> WeatherState
+│   └── weather_api.py     # HKO + EPD client using shared_pi_core.net.http
 ├── shared/                # App-specific modules shared across Windows, Pi 3 B+, and Pico 2 W
 │   ├── model.py           # MVC Model: WeatherState + parsers + cue rules
 │   ├── icons.py           # Scalable minimalist Umbrella & Sun Hat icons
@@ -35,9 +35,9 @@ Umbrella_Today/
 │   ├── epd_preview_view.py# Pixel-accurate preview window + PGM export
 │   └── pi_epd_view.py     # Raspberry Pi 3 B+ View via LinuxSpiBus + SSD16xxAdapter
 ├── pico/                  # MicroPython files for Pico 2 W (RP2350)
-│   ├── main.py            # Pico MVC Controller loop (MpySpiBus + SSD16xxAdapter)
+│   ├── main.py            # Pico MVC Controller using shared_pi_core AppRunner + create_display
 │   ├── pico_config.py     # Wi-Fi, DISPLAY_PROFILE, SPI0 pins, thresholds
-│   └── wifi_fetch.py      # Wi-Fi + NTP (HKT) + memory-safe fetcher -> WeatherState
+│   └── wifi_fetch.py      # HKO/EPD fetcher reusing shared_pi_core.net & Timestamp
 └── tests/
     ├── test_model.py
     └── test_views_displays.py
@@ -47,10 +47,10 @@ Umbrella_Today/
 
 ## Setup (Windows & Raspberry Pi)
 
-Install `shared_ui_lib` once:
+Install `shared_pi_core` once:
 - **Windows (local dev):**
   ```powershell
-  py -m pip install -e C:\Users\txl50\OneDrive\code\Shared_UI_Lib
+  py -m pip install -e C:\Users\txl50\OneDrive\code\shared_pi_core
   ```
 - **Raspberry Pi (pinned from GitHub):**
   ```bash
@@ -61,7 +61,7 @@ Install `shared_ui_lib` once:
 
 ## Supported e-Paper Displays
 
-Profiles come from `shared_ui_lib.drivers.profiles`. Run `py main.py --list-displays` to list all profiles:
+Profiles come from `shared_pi_core.displays.profiles`. Run `py main.py --list-displays` to list all profiles:
 
 | Profile Key | Display | Resolution | Controller | Layout Tier |
 | :--- | :--- | :--- | :--- | :--- |
@@ -104,11 +104,15 @@ Standard 40-pin HAT wiring (BCM GPIO): `MOSI=10`, `CLK=11`, `CS=8`, `DC=25`, `RS
 ## Deploying to Raspberry Pi Pico 2 W (MicroPython)
 
 1. Flash MicroPython for **Raspberry Pi Pico 2 W**.
-2. Deploy the needed `shared_ui_lib` modules into `/lib/shared_ui_lib/`:
+2. Deploy the needed `shared_pi_core` modules into `/lib/shared_pi_core/`:
    - `__init__.py`
-   - `core/` (`__init__.py`, `formatting.py`, `layout.py`, `palette.py`, `scheduler.py`)
+   - `runtime/` (`__init__.py`, `compat.py`, `formatting.py`, `scheduler.py`, `clock.py`)
+   - `net/` (`__init__.py`, `http.py`, `wifi.py`)
+   - `ui/` (`__init__.py`, `palette.py`, `layout.py`, `widgets.py`)
    - `assets/` (`__init__.py`, `font_5x7.py`)
-   - `drivers/` (`__init__.py`, `base.py`, `profiles.py`, `epd_ssd16xx.py`, `mpy_framebuf.py`)
+   - `boards/` (`__init__.py`, `mpy_bus.py`)
+   - `displays/` (`__init__.py`, `base.py`, `profiles.py`, `epd_ssd16xx.py`, `factory.py`)
+   - `runner/` (`__init__.py`, `loop.py`)
 3. Copy `shared/` (`__init__.py`, `model.py`, `icons.py`, `epd_view.py`) **and** the files inside `pico/` (`main.py`, `pico_config.py`, `wifi_fetch.py`) onto the Pico filesystem root.
 4. Create `/secrets.py` on the Pico with `WIFI_SSID` and `WIFI_PASSWORD`.
 5. Set `DISPLAY_PROFILE` in `pico_config.py` (`"4in26"`, `"4in2"`, `"3in7"`, `"3in7-land"`, `"2in9"`, or `"2in9-land"`).

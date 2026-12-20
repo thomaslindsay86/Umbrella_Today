@@ -1,14 +1,13 @@
 """CPython weather client returning the shared MVC WeatherState model.
 
-Uses only the Python standard library (urllib, json, datetime).
+Uses shared_pi_core.net.http for HTTP JSON fetching with retry support.
 All parsing and Umbrella / Sun Hat rules live in shared/model.py.
 """
 
 from datetime import datetime, timedelta, timezone
-import json
 import logging
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+
+from shared_pi_core.net.http import ApiError, fetch_json
 
 import config
 from shared.model import (
@@ -35,9 +34,7 @@ class WeatherFetchError(RuntimeError):
 
 
 def _fetch_json(url: str, timeout: int = config.HTTP_TIMEOUT_SECONDS):
-    request = Request(url, headers={"User-Agent": _USER_AGENT})
-    with urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    return fetch_json(url, timeout=timeout, headers={"User-Agent": _USER_AGENT})
 
 
 def _get_sunrise_sunset(now: datetime) -> tuple[str, str]:
@@ -51,7 +48,7 @@ def _get_sunrise_sunset(now: datetime) -> tuple[str, str]:
         if sunset != "--:--":
             _srs_cache[date_key] = (sunrise, sunset)
         return (sunrise, sunset)
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+    except (ApiError, ValueError, OSError) as exc:
         logger.warning("Could not fetch HKO SRS sunrise/sunset: %s", exc)
         return ("--:--", "--:--")
 
@@ -61,7 +58,7 @@ def _get_aqhi() -> tuple[str, str]:
         return ("--", "OFF")
     try:
         return parse_aqhi(_fetch_json(config.EPD_AQHI_URL), config.EPD_AQHI_STATION)
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+    except (ApiError, ValueError, OSError) as exc:
         logger.warning("Could not fetch EPD AQHI: %s", exc)
         return ("--", "N/A")
 
@@ -79,7 +76,7 @@ def fetch_weather_state() -> WeatherState:
     try:
         rhrread_raw = _fetch_json(config.HKO_RHRREAD_URL)
         fnd_raw = _fetch_json(config.HKO_FND_URL)
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+    except (ApiError, ValueError, OSError) as exc:
         if _last_state is not None:
             logger.warning("Using stale cached WeatherState after error: %s", exc)
             _last_state.is_stale = True
@@ -89,7 +86,7 @@ def fetch_weather_state() -> WeatherState:
     forecast_desc = ""
     try:
         forecast_desc = parse_flw(_fetch_json(config.HKO_FLW_URL))
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+    except (ApiError, ValueError, OSError) as exc:
         logger.warning("Could not fetch HKO FLW forecast: %s", exc)
 
     cur = parse_rhrread(rhrread_raw, config.HKO_TEMP_STATION, config.HKO_RAIN_DISTRICT)

@@ -4,8 +4,8 @@ from pathlib import Path
 import tkinter as tk
 from typing import Callable
 
-from shared_ui_lib.drivers.base import MonoBuffer, MonoBufferDisplayAdapter
-from shared_ui_lib.drivers.tk_preview import canvas_to_pgm_bytes as _buf_to_pgm
+from shared_pi_core.displays.base import MonoBuffer, MonoBufferDisplayAdapter
+from shared_pi_core.displays.tk_preview import canvas_to_pgm_bytes as _buf_to_pgm
 
 from shared.epd_view import render_epd, render_offline
 from shared.model import WeatherState

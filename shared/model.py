@@ -4,7 +4,7 @@ Runs unmodified on both CPython 3.10+ and MicroPython (RP2350):
 uses only built-in types with no typing/dataclasses/datetime imports.
 """
 
-from shared_ui_lib.core.formatting import extract_hhmm as _extract_hhmm
+from shared_pi_core.runtime.formatting import extract_hhmm as _extract_hhmm
 
 DEFAULT_RULES = {
     "rainfall_district_mm": 2.0,

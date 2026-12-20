@@ -11,9 +11,9 @@ Upper 2/3 shows ONLY the umbrella or sun hat symbol (no text headline), and
 stays completely blank when neither is needed.
 """
 
-from shared_ui_lib.assets.font_5x7 import FONT_5X7
-from shared_ui_lib.core.layout import fit_scale
-from shared_ui_lib.core.palette import BG, FG
+from shared_pi_core.assets.font_5x7 import FONT_5X7
+from shared_pi_core.ui.layout import fit_scale
+from shared_pi_core.ui.palette import BG, FG
 
 from shared.icons import draw_sun_hat, draw_umbrella
 

@@ -1,15 +1,10 @@
-"""Wi-Fi, NTP (HKT), and memory-safe HKO/EPD fetcher returning WeatherState."""
+"""Memory-safe HKO/EPD fetcher for Pico 2 W powered by shared_pi_core."""
 
 import gc
-import time
 
-import network
-import ntptime
-
-try:
-    import requests
-except ImportError:
-    import urequests as requests
+from shared_pi_core.net.http import ApiError, fetch_json
+from shared_pi_core.net.wifi import connect_wifi, sync_ntp_clock as sync_time_hkt
+from shared_pi_core.runtime.clock import Timestamp
 
 from shared.model import (
     WeatherState,
@@ -22,46 +17,18 @@ from shared.model import (
 )
 
 _srs_cache = {}
-_HKT_OFFSET_SECONDS = 8 * 3600
-
-
-def connect_wifi(ssid, password, timeout_s=20):
-    """Connect Pico 2 W to Wi-Fi and return True if connected."""
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    if wlan.isconnected():
-        return True
-    wlan.connect(ssid, password)
-    start = time.time()
-    while not wlan.isconnected():
-        if (time.time() - start) > timeout_s:
-            return False
-        time.sleep_ms(250)
-    return True
-
-
-def sync_time_hkt():
-    """Synchronize the Pico RTC via NTP (UTC); returns True on success."""
-    try:
-        ntptime.settime()
-        return True
-    except OSError:
-        return False
+_HKT_OFFSET_HOURS = 8
 
 
 def now_hkt_tuple():
-    """Return localtime tuple shifted to Hong Kong Time (UTC+8)."""
-    return time.localtime(time.time() + _HKT_OFFSET_SECONDS)
+    """Return local (Y, M, D, h, m, s) tuple in Hong Kong Time (UTC+8)."""
+    return Timestamp.now(tz_offset_hours=_HKT_OFFSET_HOURS).to_tuple()
 
 
 def _fetch_json(url):
-    resp = None
     try:
-        resp = requests.get(url)
-        return resp.json()
+        return fetch_json(url, timeout=15.0)
     finally:
-        if resp is not None:
-            resp.close()
         gc.collect()
 
 
@@ -88,7 +55,7 @@ def fetch_weather_state(cfg):
         forecast_desc = parse_flw(raw)
         del raw
         gc.collect()
-    except OSError:
+    except (ApiError, OSError):
         pass
 
     if date_key in _srs_cache:
@@ -104,7 +71,7 @@ def fetch_weather_state(cfg):
             if sunset != "--:--":
                 _srs_cache.clear()
                 _srs_cache[date_key] = (sunrise, sunset)
-        except OSError:
+        except (ApiError, OSError):
             pass
 
     aqhi, aqhi_risk = ("--", "OFF")
@@ -115,7 +82,7 @@ def fetch_weather_state(cfg):
             aqhi, aqhi_risk = parse_aqhi(raw, cfg.EPD_AQHI_STATION)
             del raw
             gc.collect()
-        except OSError:
+        except (ApiError, OSError):
             pass
 
     state = WeatherState(

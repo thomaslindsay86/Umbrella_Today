@@ -8,7 +8,7 @@ concise temperature, UV, AQHI, and sunset metrics.
 import tkinter as tk
 from typing import Callable
 
-from shared_ui_lib.core.palette import (
+from shared_pi_core.ui.palette import (
     ACCENT,
     BG,
     ERROR,

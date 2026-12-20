@@ -1,7 +1,7 @@
-"""Raspberry Pi 3 B+ SPI adapter and e-Paper View using shared_ui_lib."""
+"""Raspberry Pi 3 B+ SPI adapter and e-Paper View using shared_pi_core."""
 
-from shared_ui_lib.drivers.cpython_pi_bus import LinuxSpiBus, RpiGpioPin
-from shared_ui_lib.drivers.epd_ssd16xx import SSD16xxAdapter
+from shared_pi_core.boards.linux_bus import LinuxSpiBus, RpiGpioPin
+from shared_pi_core.displays.epd_ssd16xx import SSD16xxAdapter
 
 import config
 from shared.epd_view import render_epd, render_offline
@@ -9,7 +9,7 @@ from shared.model import WeatherState
 
 
 class PiEpdView:
-    """MVC View that pushes rendered frames to any Waveshare B&W HAT via shared_ui_lib."""
+    """MVC View that pushes rendered frames to any Waveshare B&W HAT via shared_pi_core."""
 
     def __init__(self, profile: dict, rotate_180: bool = False) -> None:
         try:

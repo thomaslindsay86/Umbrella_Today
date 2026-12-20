@@ -4,7 +4,7 @@ Supports any icon size (~60px to ~260px) so one icon implementation works
 cleanly on 2.9", 3.7", 4.2", 4.26", and future display panels.
 """
 
-from shared_ui_lib.core.palette import BG, FG
+from shared_pi_core.ui.palette import BG, FG
 
 
 def draw_umbrella(display, cx, cy, size, fg=FG, bg=BG, simple=False):
